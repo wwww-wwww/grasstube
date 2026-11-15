@@ -57,16 +57,23 @@ export default class RendererWebGPU implements Renderer {
     // only after the moment the browser expected them on screen. Both are the numbers that
     // actually correlate with visible judder, unlike a frame counter or an instantaneous fps.
     #frame_metadata: any = null
+    // Frame matching `#frame_metadata`. Valid only in the rAF whose t == `#frame_texture_t`.
+    #frame_texture: GPUExternalTexture | null = null
+    #frame_texture_t = -1
     #frames_presented = -1
     #frames_dropped = 0
     #frames_late = 0
+    // New frames rAF had to import itself, so the texture may be newer than the metadata.
+    #frames_reimported = 0
     #frame_metadata_available = false
 
     #reset_frame_stats() {
         this.#frames_presented = -1
         this.#frames_dropped = 0
         this.#frames_late = 0
+        this.#frames_reimported = 0
         this.#frame_metadata = null
+        this.#frame_texture = null
     }
 
     #e_video: HTMLVideoElement
@@ -88,6 +95,7 @@ export default class RendererWebGPU implements Renderer {
         <div><span>Fps</span><span class="fps"></span></div>
         <div><span>Dropped</span><span class="dropped"></span></div>
         <div><span>Late</span><span class="late"></span></div>
+        <div><span>Re-imported</span><span class="reimported"></span></div>
         <div><span>Total time (ms)</span><span class="totaltime"></span></div>
         <div><span>JS (ms)</span><span class="jstime"></span></div>
         <div><span>GPU queue (ms)</span><span class="queuetime"></span></div>
@@ -559,6 +567,7 @@ export default class RendererWebGPU implements Renderer {
         const txt_fps = root_settings.querySelector(".fps")!
         const txt_dropped = root_settings.querySelector(".dropped")!
         const txt_late = root_settings.querySelector(".late")!
+        const txt_reimported = root_settings.querySelector(".reimported")!
         const totaltime = root_settings.querySelector(".totaltime")!
         const jstime = root_settings.querySelector(".jstime")!
         const queuetime = root_settings.querySelector(".queuetime")!
@@ -594,6 +603,16 @@ export default class RendererWebGPU implements Renderer {
                 this.#have_frame = true
                 this.#frame_metadata = metadata
 
+                // Import here, not in rAF: the compositor can advance past the frame `metadata`
+                // describes before rAF runs.
+                try {
+                    this.#frame_texture = device.importExternalTexture({ source: this.#e_video })
+                    this.#frame_texture_t = now
+                } catch (e) {
+                    // rAF retries.
+                    this.#frame_texture = null
+                }
+
                 if (this.#frames_presented >= 0) {
                     const skipped = metadata.presentedFrames - this.#frames_presented - 1
                     if (skipped > 0) this.#frames_dropped += skipped
@@ -608,6 +627,13 @@ export default class RendererWebGPU implements Renderer {
 
         const render = (t: number) => {
             requestAnimationFrame(render)
+
+            // Expires with the task it was imported in, i.e. after this rendering update, whose
+            // rVFC got the same `now`. Taken before the early returns so it can't outlive it.
+            const pending = this.#frame_texture
+            this.#frame_texture = null
+            const pending_valid = pending != null && this.#frame_texture_t == t
+
             if (this.#e_video.videoWidth == 0) return
 
             // We are using requestAnimationFrame in a busy loop to keep the gpu from going to sleep
@@ -622,7 +648,9 @@ export default class RendererWebGPU implements Renderer {
 
             let texture_video: GPUExternalTexture
             try {
-                texture_video = device.importExternalTexture({ source: this.#e_video })
+                texture_video = pending_valid
+                    ? pending!
+                    : device.importExternalTexture({ source: this.#e_video })
             } catch (e) {
                 // The frame is not importable yet (seek in flight, decoder hiccup). Leave the flag
                 // set so the next animation frame retries instead of stalling until the next rVFC.
@@ -636,6 +664,7 @@ export default class RendererWebGPU implements Renderer {
             const metadata = this.#frame_metadata
             this.#frame_metadata = null
             if (metadata != null && t > metadata.expectedDisplayTime) this.#frames_late++
+            if (metadata != null && !pending_valid) this.#frames_reimported++
 
             // No new metadata: a redraw of the same frame, or the polyfill, which never has any.
             if (metadata != null) this.#media_time = metadata.mediaTime
@@ -710,9 +739,11 @@ export default class RendererWebGPU implements Renderer {
             if (this.#frame_metadata_available) {
                 txt_dropped.textContent = this.#frames_dropped.toString()
                 txt_late.textContent = this.#frames_late.toString()
+                txt_reimported.textContent = this.#frames_reimported.toString()
             } else {
                 txt_dropped.textContent = "n/a"
                 txt_late.textContent = "n/a"
+                txt_reimported.textContent = "n/a"
             }
 
             const t1 = performance.now()
