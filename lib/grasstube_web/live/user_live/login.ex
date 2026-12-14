@@ -4,39 +4,36 @@ defmodule GrasstubeWeb.UserLive.Login do
   @impl true
   def render(assigns) do
     ~H"""
-    <h1>Login</h1>
-    <div class="mx-auto max-w-sm space-y-4">
-      <.form
-        :let={f}
-        for={@form}
-        id="login_form_password"
-        action={~p"/user/log-in"}
-        phx-submit="submit_password"
-        phx-trigger-action={@trigger_submit}
-      >
-        <.input
-          readonly={!!@current_scope.user}
-          field={f[:username]}
-          type="username"
-          label="Username"
-          autocomplete="username"
-          spellcheck="false"
-          required
-          phx-mounted={JS.focus()}
-        />
-        <.input
-          field={@form[:password]}
-          type="password"
-          label="Password"
-          autocomplete="current-password"
-          spellcheck="false"
-          required
-        />
-        <.button class="btn btn-primary w-full" name={@form[:remember_me].name} value="true">
-          Log in
-        </.button>
-      </.form>
-    </div>
+    <.form
+      :let={f}
+      for={@form}
+      id="login_form_password"
+      action={~p"/user/log-in"}
+      phx-submit="submit_password"
+      phx-trigger-action={@trigger_submit}
+    >
+      <.input
+        readonly={!!@current_scope.user}
+        field={f[:username]}
+        type="username"
+        label="Username"
+        autocomplete="username"
+        spellcheck="false"
+        required
+        phx-mounted={JS.focus()}
+      />
+      <.input
+        field={@form[:password]}
+        type="password"
+        label="Password"
+        autocomplete="current-password"
+        spellcheck="false"
+        required
+      />
+      <.button class="primary" name={@form[:remember_me].name} value="true">
+        Log in
+      </.button>
+    </.form>
     """
   end
 

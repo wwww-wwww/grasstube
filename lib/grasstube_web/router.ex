@@ -38,7 +38,7 @@ defmodule GrasstubeWeb.Router do
     pipe_through [:browser, :require_authenticated_user]
 
     live_session :require_authenticated_user,
-      on_mount: [{GrasstubeWeb.UserAuth, :require_authenticated}] do
+      on_mount: [{GrasstubeWeb.UserAuth, :require_authenticated}, GrasstubeWeb.Nav] do
       live "/user/settings", UserLive.Settings, :edit
 
       live "/create-room", RoomCreateLive
@@ -52,7 +52,7 @@ defmodule GrasstubeWeb.Router do
     pipe_through [:browser]
 
     live_session :current_user,
-      on_mount: [{GrasstubeWeb.UserAuth, :mount_current_scope}] do
+      on_mount: [{GrasstubeWeb.UserAuth, :mount_current_scope}, GrasstubeWeb.Nav] do
       live "/", IndexLive
       live "/room/:title", RoomLive
       live "/room/:title/chat", ChatLive

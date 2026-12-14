@@ -48,6 +48,44 @@ defmodule GrasstubeWeb.Layouts do
   end
 
   @doc """
+  The header: one row of section names, the current page's at full strength.
+  """
+  attr :current_scope, :map, default: nil
+  attr :current_path, :string, default: nil
+
+  def site_header(assigns) do
+    user = assigns.current_scope && assigns.current_scope.user
+
+    items =
+      [{"Rooms", ~p"/"}] ++
+        if user do
+          [{"Settings", ~p"/user/settings"}]
+        else
+          [{"Register", ~p"/user/register"}, {"Log in", ~p"/user/log-in"}]
+        end
+
+    assigns = assign(assigns, items: items, user: user)
+
+    ~H"""
+    <header>
+      <nav id="nav" phx-hook="PageSlide">
+        <.link
+          :for={{label, path} <- @items}
+          navigate={path}
+          aria-current={path == @current_path && "page"}
+          data-text={label}
+        >
+          <span>{label}</span>
+        </.link>
+        <.link :if={@user} href={~p"/user/log-out"} method="delete" data-text="Log out">
+          <span>Log out</span>
+        </.link>
+      </nav>
+    </header>
+    """
+  end
+
+  @doc """
   Shows the flash group with standard titles and content.
 
   ## Examples

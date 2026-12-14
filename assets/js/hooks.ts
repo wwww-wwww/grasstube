@@ -39,7 +39,7 @@ class video extends ViewHook {
     mounted() {
         const controls = this.el.hasAttribute("controls")
         const player = new GrassPlayer(this.el)
-        player.fullscreen_element = document.querySelector("main>div")!
+        player.fullscreen_element = document.querySelector(".RoomLive")!
         player.set_controls(controls)
 
         state.player = player
@@ -278,25 +278,24 @@ class media_directories extends ViewHook {
 
 class poll_form extends ViewHook {
     mounted() {
-        const form = this.el.querySelector("form")!
+        const options = this.el.querySelector(".options")!
         const update_names = () => {
-            Array.from(form.getElementsByTagName("input"))
-                .filter((x: any) => x.name != "name")
-                .forEach((x: any, i) => {
-                    x.name = i
-                })
+            Array.from(options.getElementsByTagName("input")).forEach((x: any, i) => {
+                x.name = i
+            })
         }
 
         this.el.querySelector(".btn-add-option")!.addEventListener("click", () => {
             const option = document.createElement("div")
-            form.appendChild(option)
+            option.className = "option"
+            options.appendChild(option)
             option.innerHTML = `
-            <input placeholder="Option" autocomplete="off"/>
-            <button class="close"></button>
+            <input placeholder="Option" aria-label="Option" autocomplete="off"/>
+            <button type="button" class="icon close" aria-label="Remove option"></button>
             `
             update_names()
             option.querySelector("button")!.addEventListener("click", () => {
-                form.removeChild(option)
+                options.removeChild(option)
                 update_names()
             })
             option.querySelector("input")!.focus()
@@ -429,6 +428,24 @@ class playlist extends ViewHook {
         let off_y = 0
         let row: HTMLElement | null = null
 
+        const glide = { duration: 200, easing: "cubic-bezier(0.1, 0.9, 0.2, 1)" }
+        const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches
+
+        const move = (insert: () => void) => {
+            const others = [...this.el.querySelectorAll<HTMLElement>("tr")].filter(r => r != row)
+            const before = new Map(others.map(r => [r, r.getBoundingClientRect().y]))
+            insert()
+            if (reduced()) return
+            for (const r of others) {
+                const dy = before.get(r)! - r.getBoundingClientRect().y
+                if (!dy) continue
+                r.getAnimations().forEach(a => a.cancel())
+                // Re-measured: cancelling jumps it to its new place
+                const from = before.get(r)! - r.getBoundingClientRect().y
+                r.animate([{ transform: `translateY(${from}px)` }, { transform: "none" }], glide)
+            }
+        }
+
         this.el.addEventListener("pointerdown", e => {
             if (e.button != 0) return
 
@@ -468,13 +485,13 @@ class playlist extends ViewHook {
 
             if (prev && prev != row) {
                 if (page_y < prev.getBoundingClientRect().y) {
-                    prev.insertAdjacentElement("beforebegin", row)
+                    move(() => prev.insertAdjacentElement("beforebegin", row!))
                 }
             }
 
             if (next && next != row) {
                 if (page_y > next.getBoundingClientRect().y) {
-                    next.insertAdjacentElement("afterend", row)
+                    move(() => next.insertAdjacentElement("afterend", row!))
                 }
             }
 
@@ -486,8 +503,10 @@ class playlist extends ViewHook {
             this.el.releasePointerCapture(e.pointerId)
             if (!row) return
 
+            const dropped = row.style.transform
             row.style.transform = ""
             row.classList.toggle("grabbing", false)
+            if (dropped && !reduced()) row.animate([{ transform: dropped }, { transform: "none" }], glide)
             const elements = [...playlist_bottom.querySelectorAll("tr")].concat([
                 ...playlist_top.querySelectorAll("tr"),
             ])

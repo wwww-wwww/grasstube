@@ -4,36 +4,100 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="csrf-token" content={get_csrf_token()} />
+    <meta name="color-scheme" content="light dark" />
+    <link
+      rel="preload"
+      href={~p"/fonts/Selawik-variable.woff2"}
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <.live_title default="Grasstube">
       {assigns[:page_title]}
     </.live_title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=Noto+Color+Emoji&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap"
       rel="stylesheet"
     />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0&icon_names=add,chat,check,close,close_fullscreen,drag_handle,edit,expand_less,expand_more,group,open_in_full,pause,play_arrow,refresh,settings,settings_backup_restore,skip_next,subtitles,subtitles_off,volume_down,volume_up"
     />
+    <script>
+      // Stub until there are column menus
+      window.headMenu = { from() {}, current() { return null } }
+      window.headSlide = {
+        map() {
+          return [...document.querySelectorAll("#nav > *")].flatMap((item, i) =>
+            [...(item.matches("a") ? [item] : item.querySelectorAll("a[href]"))].map((a, j) =>
+              [a.getAttribute("href"), [i, item.matches(".host") ? j : 0]]))
+        },
+        placeOf(path, map) {
+          let best = null, len = -1
+          for (const [href, place] of map) {
+            if (href === path) return place
+            if (path.startsWith(href + "/") && href.length > len) [best, len] = [place, href.length]
+          }
+          return best
+        },
+        current(map = this.map()) {
+          const a = document.querySelector("#nav [aria-current]")
+          return a && this.placeOf(a.getAttribute("href"), map)
+        },
+        // "left"/"right": the side the new page comes from; null: no slide
+        between(from, to, samePath) {
+          if (samePath) return null
+          if (!from || !to) return "right"
+          const d = from[0] - to[0] || from[1] - to[1]
+          return d > 0 ? "left" : d < 0 ? "right" : null
+        },
+        start(dir) {
+          if (!dir || matchMedia("(prefers-reduced-motion: reduce)").matches) return null
+          document.documentElement.dataset.slide = dir
+          clearTimeout(this.timer)
+          this.timer = setTimeout(() => delete document.documentElement.dataset.slide, 1000)
+          return dir
+        },
+      }
+      // A bfcache restore counts as Back/Forward: LiveView reloads it
+      try {
+        const from = JSON.parse(sessionStorage.getItem("page-from"))
+        const nav = performance.getEntriesByType("navigation")[0]?.type
+        const bf = nav === "back_forward" || sessionStorage.getItem("page-bfcache")
+        sessionStorage.removeItem("page-bfcache")
+        if (from && (bf || (from.link && nav !== "reload" && Date.now() - from.t < 10000))) {
+          if (from.hrefs) headMenu.from(from.hrefs)
+          headSlide.start(headSlide.between(from.place, headSlide.placeOf(location.pathname, from.map), from.path === location.pathname))
+        }
+      } catch {}
+      let linkClicked = 0
+      addEventListener("click", e => e.target.closest?.("a[href]") && (linkClicked = Date.now()), true)
+      addEventListener("pagehide", () => {
+        try {
+          const map = headSlide.map()
+          sessionStorage.setItem("page-from", JSON.stringify({
+            place: headSlide.current(map), map, path: location.pathname, hrefs: headMenu.current(),
+            t: Date.now(), link: Date.now() - linkClicked < 5000,
+          }))
+        } catch {}
+      })
+      // Capture: before LiveView's pageshow, which reloads
+      addEventListener("pageshow", e => e.persisted && sessionStorage.setItem("page-bfcache", "1"), true)
+      addEventListener("pageswap", e => {
+        if (e.viewTransition) document.querySelector("main")?.style.setProperty("view-transition-name", "page-old")
+      })
+      addEventListener("pagereveal", e => {
+        if (e.viewTransition && !document.documentElement.dataset.slide) e.viewTransition.skipTransition()
+      })
+          
+    </script>
     <link phx-track-static rel="stylesheet" href={~p"/assets/app.css"} />
     <script defer phx-track-static type="text/javascript" src={~p"/assets/app.js"}>
     </script>
   </head>
   <body>
-    <nav>
-      <div>
-        <.link navigate={~p"/"}>Index</.link>
-        <%= if @current_scope.user do %>
-          <.link href={~p"/user/settings"}>{@current_scope.user.username}</.link>
-          <.link href={~p"/user/log-out"} method="delete">Log out</.link>
-        <% else %>
-          <.link href={~p"/user/register"}>Register</.link>
-          <.link href={~p"/user/log-in"}>Log in</.link>
-        <% end %>
-      </div>
-    </nav>
-    <main>{@inner_content}</main>
+    {@inner_content}
   </body>
 </html>

@@ -5,7 +5,7 @@
     overflow: hidden;
     position: relative;
 
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: Selawik, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif, "Noto Color Emoji";
     background-color: black;
     background-image: url("/images/vlc.png");
     background-repeat: no-repeat;
@@ -178,8 +178,8 @@
 
             > :first-child {
                 width: 100%;
-                display: block;
                 font-weight: bold;
+                line-height: 1;
                 display: flex;
                 align-items: center;
 
@@ -214,9 +214,12 @@
                 display: flex;
                 align-items: center;
 
+                > input[type="checkbox"] {
+                    margin: 0;
+                }
+
                 > span {
                     font-weight: bold;
-                    height: 1em;
                 }
             }
         }

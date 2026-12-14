@@ -1,4 +1,26 @@
 .Settings {
+    .rooms {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+
+        li {
+            display: flex;
+            gap: 1rem;
+        }
+    }
+
+    #emote-form > .file {
+        display: contents;
+
+        > label {
+            grid-column: 1;
+        }
+    }
+
     .upload-entry {
         display: flex;
         flex-direction: column;
@@ -11,25 +33,103 @@
     }
 
     .emotelist {
+        width: 100%;
         border-collapse: collapse;
 
+        th,
         td {
-            border: 1px solid black;
+            padding: 0.5rem 0.75rem;
+            text-align: left;
+            vertical-align: middle;
         }
 
-        img {
-            width: 128px;
-            height: 128px;
-            object-fit: contain;
+        th + th,
+        td + td {
+            border-left: 1px solid rgb(var(--ink) / 0.14);
+        }
+
+        tbody tr > * {
+            border-top: 1px solid rgb(var(--ink) / 0.14);
+        }
+
+        th {
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .picture {
+            width: calc(128px + 1.5rem);
+
+            img {
+                display: block;
+                width: 128px;
+                height: 128px;
+                object-fit: contain;
+                background: rgb(var(--ink) / 0.05);
+            }
+        }
+
+        .name {
+            font-family: $menu-font;
+            @include menu-weight(350);
+            font-size: 1.25rem;
+            overflow-wrap: anywhere;
+        }
+
+        .actions {
+            width: 1%;
+            white-space: nowrap;
         }
 
         form {
             display: flex;
-            flex-direction: column;
             align-items: center;
+            gap: 0.5rem;
 
             input[type="text"] {
-                width: 5em;
+                width: 6em;
+            }
+        }
+
+        @media (max-width: 800px) {
+            thead {
+                display: none;
+            }
+
+            tr,
+            td {
+                display: block;
+            }
+
+            tbody tr > * {
+                border-top: none;
+            }
+
+            td + td {
+                border-left: none;
+            }
+
+            tr + tr {
+                border-top: 1px solid rgb(var(--ink) / 0.14);
+            }
+
+            td {
+                padding: 0.25rem 0;
+            }
+
+            tr {
+                padding-block: 0.75rem;
+            }
+
+            td[data-label]:not(.name) {
+                display: grid;
+                grid-template-columns: 7rem 1fr;
+                align-items: center;
+
+                &::before {
+                    content: attr(data-label);
+                    color: rgb(var(--ink) / 0.5);
+                }
             }
         }
     }

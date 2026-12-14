@@ -6,48 +6,68 @@ defmodule GrasstubeWeb.RoomEditLive do
   def render(assigns) do
     ~H"""
     <h1>{@room.title}</h1>
-    <form phx-submit="save">
-      <div>
-        <label for="password">Password</label>
-        <input name="password" id="password" type="text" value={@room.password} />
-      </div>
-      <div>
-        <label for="public_controls">Public controls</label>
+
+    <fieldset class="settings-group">
+      <legend>Settings</legend>
+      <form phx-submit="save">
+        <div>
+          <label>
+            <span>Password</span>
+            <input name="password" type="text" value={@room.password} autocomplete="off" />
+          </label>
+        </div>
+        <label class="check">
+          <input name="public_controls" type="checkbox" checked={@room.public_controls} />
+          Public controls
+        </label>
+        <label class="check">
+          <input name="autopause" type="checkbox" checked={@room.autopause} /> Autopause
+        </label>
+        <div>
+          <label>
+            <span>Media directories</span>
+            <textarea name="media_directories">{(@room.media_directories || []) |> Enum.join("\n")}</textarea>
+          </label>
+        </div>
+        <p class="hint">One a line.</p>
+        <button class="primary">Save</button>
+      </form>
+    </fieldset>
+
+    <fieldset class="settings-group">
+      <legend>Operators</legend>
+      <ul :if={@room.mods != []} class="mods">
+        <li :for={u <- @room.mods}>
+          <span>{u.username}</span>
+          <button
+            class="icon close"
+            phx-click="mod_remove"
+            phx-value-id={u.id}
+            aria-label={"Remove #{u.username}"}
+          >
+          </button>
+        </li>
+      </ul>
+      <p :if={@room.mods == []} class="muted">No operators yet.</p>
+      <form phx-submit="mod_add" class="inline-form">
         <input
-          name="public_controls"
-          id="public_controls"
-          type="checkbox"
-          checked={@room.public_controls}
+          name="username"
+          aria-label="Username"
+          placeholder="Username"
+          autocomplete="off"
+          required
         />
-      </div>
-      <div>
-        <label for="autopause">Autopause</label>
-        <input name="autopause" id="autopause" type="checkbox" checked={@room.autopause} />
-      </div>
-      <div>
-        <label for="media_directories">Media directories</label>
-        <textarea name="media_directories" id="media_directories" style="width: 100%">{(@room.media_directories || []) |> Enum.join("\n")}</textarea>
-      </div>
-      <input type="submit" value="Save" />
-    </form>
-    <h2>Operators</h2>
-    <div :for={u <- @room.mods}>
-      <div>
-        <span>{u.username}</span><button class="close" phx-click="mod_remove" phx-value-id={u.id}></button>
-      </div>
-    </div>
-    <br />
-    <form phx-submit="mod_add">
-      <div>
-        <label for="mod-add-username">Username</label>
-        <input name="username" id="mod-add-username" autocomplete="off" />
-      </div>
-      <input type="submit" value="Add" />
-    </form>
-    <h2>Delete</h2>
-    <form phx-submit="delete">
-      <input type="submit" value="Delete" />
-    </form>
+        <button class="primary">Add operator</button>
+      </form>
+    </fieldset>
+
+    <button
+      class={["danger", @armed && "armed"]}
+      phx-click={if @armed, do: "delete", else: "arm_delete"}
+      phx-blur="disarm_delete"
+    >
+      {if @armed, do: "Click again to delete this room", else: "Delete room"}
+    </button>
     """
   end
 
@@ -57,7 +77,7 @@ defmodule GrasstubeWeb.RoomEditLive do
     if socket.assigns.current_scope.user.id != room.user_id do
       {:ok, socket |> put_flash(:error, "You can't edit this room!") |> push_navigate(to: ~p"/")}
     else
-      {:ok, assign(socket, room: room)}
+      {:ok, assign(socket, room: room, armed: false)}
     end
   end
 
@@ -123,6 +143,9 @@ defmodule GrasstubeWeb.RoomEditLive do
 
     {:noreply, assign(socket, room: room)}
   end
+
+  def handle_event("arm_delete", _params, socket), do: {:noreply, assign(socket, armed: true)}
+  def handle_event("disarm_delete", _params, socket), do: {:noreply, assign(socket, armed: false)}
 
   def handle_event("delete", _params, socket) do
     Repo.delete(socket.assigns.room)

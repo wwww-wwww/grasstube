@@ -7,7 +7,6 @@ defmodule GrasstubeWeb.UserLive.Registration do
   @impl true
   def render(assigns) do
     ~H"""
-    <h1>Register</h1>
     <.form for={@form} id="registration_form" phx-submit="save" phx-change="validate">
       <.input
         field={@form[:username]}
@@ -35,7 +34,7 @@ defmodule GrasstubeWeb.UserLive.Registration do
         required
       />
 
-      <.button phx-disable-with="Creating account..." class="btn btn-primary w-full">
+      <.button class="primary" phx-disable-with="Creating account...">
         Register
       </.button>
     </.form>

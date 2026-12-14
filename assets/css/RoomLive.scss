@@ -6,7 +6,7 @@
     max-width: 100vw;
     width: 100vw;
     padding: 0;
-    background: white;
+    background: var(--page);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -142,6 +142,71 @@
             display: flex;
             gap: 8px;
         }
+
+        > .btn-chk {
+            height: auto;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0;
+            box-shadow: none;
+            background: none;
+            backdrop-filter: none;
+            font-family: $menu-font;
+            font-size: 1.125rem;
+            letter-spacing: -0.01em;
+            @include menu-weight(350);
+            color: $menu-idle;
+            transition:
+                color $panorama-duration $panorama-easing,
+                font-weight $panorama-duration $panorama-easing,
+                font-variation-settings $panorama-duration $panorama-easing;
+
+            > span {
+                display: inline-grid;
+                justify-items: center;
+                font-size: 1em;
+
+                &::after {
+                    @include menu-weight(400);
+                    content: attr(data-text);
+                    height: 0;
+                    overflow: hidden;
+                    visibility: hidden;
+                    pointer-events: none;
+                }
+            }
+
+            > input {
+                display: block;
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                margin: 0;
+                opacity: 0;
+                pointer-events: none;
+            }
+
+            &:hover,
+            &:has(> input:focus-visible) {
+                background: none;
+                color: $menu-hover;
+            }
+
+            &:has(> input:focus-visible) {
+                outline: 2px solid $accent-info;
+                outline-offset: 2px;
+            }
+
+            &:has(> input:checked) {
+                background: none;
+                box-shadow: none;
+                @include menu-weight(400);
+                color: $menu-current;
+            }
+
+            @media (prefers-reduced-motion: reduce) {
+                transition: none;
+            }
+        }
     }
 
     > .bottom {
@@ -174,7 +239,7 @@
             white-space: nowrap;
             width: 1px;
             padding: 8px;
-            background: rgb(255, 255, 255);
+            background: rgb(var(--paper));
 
             &:not(:first-child) {
                 padding-left: 0;
@@ -210,7 +275,7 @@
 
             &.current {
                 td {
-                    background: rgb(220, 220, 220);
+                    background: color-mix(in srgb, rgb(var(--paper)), rgb(var(--ink)) 14%);
                 }
             }
         }
@@ -242,37 +307,29 @@
     }
 }
 
-nav:has(~ main > .RoomLive) {
-    position: absolute;
+.RoomLive>header {
+    position: fixed;
+    z-index: 3;
     top: 0;
-    transform: translateY(calc(-100% + 16px));
+    left: 0;
+    right: 0;
+    transform: translateY(calc(-100% + 12px));
+    opacity: 0;
+    background: rgb(var(--paper) / 0.8);
+    backdrop-filter: blur(5px);
+    transition:
+        transform $panorama-duration $panorama-easing,
+        opacity $panorama-duration $panorama-easing;
 
     &:not(:hover) {
         transition-delay: 1s;
-
-        > div {
-            transition-delay: 1s;
-        }
     }
 
-    > div {
-        background: rgba(255, 255, 255, 0.5);
-        opacity: 0;
-    }
-
-    &:hover {
+    &:hover,
+    &:focus-within {
         transform: translateY(0);
-
-        > div {
-            opacity: 1;
-        }
+        opacity: 1;
     }
-}
-
-main:has(.RoomLive) {
-    width: 100%;
-    padding: 0;
-    overflow-x: hidden;
 }
 
 html:has(.RoomLive) {
@@ -346,7 +403,8 @@ html:has(.RoomLive) {
         display: flex;
         flex-direction: column;
         gap: 0.5em;
-        background: rgba(255, 255, 255, 0.5);
+        background: rgb(var(--paper) / 0.5);
+        color: rgb(var(--ink));
         box-shadow: 0 0 5px rgba(0, 0, 0, 0.3);
         backdrop-filter: blur(5px);
         border-radius: 8px;
@@ -439,7 +497,7 @@ html:has(.RoomLive) {
         }
 
         .folder {
-            background: rgba(255, 255, 255, 0.25);
+            background: rgb(var(--paper) / 0.25);
             box-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
             border-radius: 4px;
 
@@ -468,37 +526,59 @@ html:has(.RoomLive) {
     top: 100%;
     left: 0;
     padding: 8px;
-    overflow: hidden;
-    animation: slide-down 0.2s;
 
     > div {
-        padding: 8px;
-        display: flex;
-        flex-direction: column;
-        gap: 0.5em;
-        background: rgba(255, 255, 255, 0.5);
-        box-shadow: 0 0 5px rgba(0, 0, 0, 0.3);
+        width: min(22rem, calc(100vw - 16px));
+        padding: 0.75rem 1rem 1rem;
+        background: rgb(var(--paper) / 0.5);
+        color: rgb(var(--ink));
         backdrop-filter: blur(5px);
-        border-radius: 8px;
-        overflow: hidden;
-    }
-
-    .close {
-        padding: 4px;
-        width: 24px;
-        height: 24px;
-
-        &::after {
-            font-family: "Material Symbols Rounded";
-            content: "close";
-        }
+        border-radius: 6px;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+        animation: slide-down 0.2s;
     }
 
     form {
-        > div {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.75rem;
+    }
+
+    input {
+        width: 100%;
+    }
+
+    .options {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .option {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+
+        > button {
             display: flex;
-            gap: 0.5em;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+
+            &::after {
+                font-family: "Material Symbols Rounded";
+                content: "close";
+                line-height: 1;
+            }
         }
+    }
+
+    .actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
     }
 }
 

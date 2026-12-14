@@ -1,1 +1,10 @@
-{@inner_content}
+<%= case @socket.view do %>
+  <% GrasstubeWeb.ChatLive -> %>
+    {@inner_content}
+  <% GrasstubeWeb.RoomLive -> %>
+    <.site_header current_scope={@current_scope} current_path={assigns[:current_path]} />
+    {@inner_content}
+  <% _ -> %>
+    <.site_header current_scope={@current_scope} current_path={assigns[:current_path]} />
+    <main>{@inner_content}</main>
+<% end %>

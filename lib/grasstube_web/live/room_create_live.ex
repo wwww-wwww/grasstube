@@ -5,7 +5,8 @@ defmodule GrasstubeWeb.RoomCreateLive do
 
   def render(assigns) do
     ~H"""
-    <.form for={@form} id="registration_form" phx-submit="create">
+    <h1>New room</h1>
+    <.form for={@form} id="room_form" phx-submit="create">
       <.input
         field={@form[:title]}
         type="text"
@@ -14,9 +15,16 @@ defmodule GrasstubeWeb.RoomCreateLive do
         required
         phx-mounted={JS.focus()}
       />
-      <.input field={@form[:password]} type="text" label="Password" spellcheck="false" />
+      <.input
+        field={@form[:password]}
+        type="text"
+        label="Password"
+        spellcheck="false"
+        autocomplete="off"
+      />
+      <p class="hint">Optional: leave empty for an open room.</p>
 
-      <.button phx-disable-with="Creating room...">Create</.button>
+      <.button class="primary" phx-disable-with="Creating room...">Create room</.button>
     </.form>
     """
   end

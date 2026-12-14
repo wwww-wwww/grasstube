@@ -8,20 +8,21 @@ defmodule GrasstubeWeb.IndexLive do
 
   def render(assigns) do
     ~H"""
-    <%= if @current_scope.user do %>
-      <.link href="/create-room">Create Room</.link>
-    <% end %>
-
-    <div class="roomlist">
-      <%= for {r, users} <- @rooms do %>
-        <div>
-          <.link patch={~p"/room/#{r.title}"}>
-            <div><span>{r.title}</span></div>
-            <div><span class="users">{users}</span><span>{to_string(r.inserted_at)}</span></div>
-          </.link>
-          <.link patch={~p"/room/#{r.title}/chat"}></.link>
-        </div>
-      <% end %>
+    <div class="list" id="room-list" phx-hook="RoomList">
+      <.link :if={@current_scope.user} navigate={~p"/create-room"} class="new">New room</.link>
+      <div :for={{r, users} <- @rooms} class="tile" id={"room-card-#{r.id}"}>
+        <.link navigate={~p"/room/#{r.title}"} id={"room-#{r.id}"}>
+          <span class="name">{r.title}</span>
+          <span class="info">
+            <span class="users">{users}</span>
+            <time datetime={to_string(r.inserted_at)}>
+              {Calendar.strftime(r.inserted_at, "%-d %b %Y")}
+            </time>
+          </span>
+        </.link>
+        <.link navigate={~p"/room/#{r.title}/chat"} class="chat" aria-label="Chat"></.link>
+      </div>
+      <p :if={@rooms == []} class="empty">no rooms are open</p>
     </div>
     """
   end

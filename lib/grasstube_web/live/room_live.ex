@@ -66,26 +66,36 @@ defmodule GrasstubeWeb.RoomLive do
     <div class="interactions" id="interactions" phx-update="ignore">
       <label :if={@controls} class="btn-chk" for="chk_show_playlist_form">
         <input type="checkbox" id="chk_show_playlist_form" />
-        <span>Add to playlist</span>
+        <span data-text="Add to playlist">Add to playlist</span>
       </label>
       <label class="btn-chk" for="chk_show_polls">
         <input type="checkbox" id="chk_show_polls" />
-        <span>Polls</span>
+        <span data-text="Polls">Polls</span>
       </label>
       <label :if={@controls} class="btn-chk" for="chk_create_poll">
         <input type="checkbox" id="chk_create_poll" />
-        <span>Create poll</span>
+        <span data-text="Create poll">Create poll</span>
       </label>
 
       <div id="polls-form" phx-update="ignore" phx-hook="poll_form">
         <div>
           <form id="polls_form" phx-submit="poll_create">
-            <input name="name" placeholder="Name" autocomplete="off" />
-            <input name="0" value="" placeholder="Option" autocomplete="off" />
-            <input name="1" value="" placeholder="Option" autocomplete="off" />
+            <input
+              name="name"
+              placeholder="Question"
+              aria-label="Question"
+              autocomplete="off"
+              required
+            />
+            <div class="options">
+              <input name="0" value="" placeholder="Option" aria-label="Option" autocomplete="off" />
+              <input name="1" value="" placeholder="Option" aria-label="Option" autocomplete="off" />
+            </div>
+            <div class="actions">
+              <button type="button" class="text btn-add-option">Add option</button>
+              <button class="primary">Create</button>
+            </div>
           </form>
-          <button class="btn-add-option">Add option</button>
-          <input type="submit" value="Create" form="polls_form" />
         </div>
       </div>
 

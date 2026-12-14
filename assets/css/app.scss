@@ -1,6 +1,55 @@
 @import "grassplayer2";
-@import "Settings";
 @import "ChatLive";
+
+$content-width: 1600px;
+$list-width: 2110px;
+$gutter: clamp(1rem, 4vw, 1.5rem);
+
+$menu-font: Selawik, "Segoe UI Variable Display", "Segoe UI Light", "Segoe UI", sans-serif;
+$body-font: Selawik, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif, "Noto Color Emoji";
+
+$menu-idle: light-dark(#9a9a9a, #8a8a8a);
+$menu-hover: light-dark(#555, #c8c8c8);
+$menu-current: light-dark(#111, #f2f2f2);
+$accent-info: light-dark(#0063b1, #4aa3f0);
+$accent-error: light-dark(#c42b1c, #ff99a4);
+
+$panorama-duration: 400ms;
+$panorama-easing: cubic-bezier(0.1, 0.9, 0.2, 1);
+
+@font-face {
+    font-family: Selawik;
+    src: url("/fonts/Selawik-variable.woff2") format("woff2");
+    font-weight: 300 700;
+    font-display: swap;
+    ascent-override: 92%;
+    descent-override: 28%;
+    line-gap-override: 0%;
+}
+
+@mixin menu-weight($w) {
+    font-weight: $w;
+    font-variation-settings: "wght" $w;
+}
+
+:root {
+    --menu-idle: #{$menu-idle};
+    --menu-current: #{$menu-current};
+    --background-light: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.1' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='100 0 0 0 -25 0 100 0 0 -25 0 0 100 0 -25 0 0 0 0.3 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' fill='%23fff'/%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+    --background-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.2' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='100 0 0 0 -75 0 100 0 0 -75 0 0 100 0 -75 0 0 0 0.3 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' fill='%231e1e1e'/%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+    color-scheme: light dark;
+    --paper: 255 255 255;
+    --ink: 0 0 0;
+    --page: #fff;
+    --background: var(--background-light);
+
+    @media (prefers-color-scheme: dark) {
+        --paper: 40 40 40;
+        --ink: 255 255 255;
+        --page: #111;
+        --background: var(--background-dark);
+    }
+}
 
 * {
     box-sizing: border-box;
@@ -9,6 +58,8 @@
 html {
     width: 100%;
     height: 100%;
+    background: var(--page);
+    color: rgb(var(--ink));
 }
 
 @keyframes fadein {
@@ -24,44 +75,119 @@ html {
 body {
     padding: 0;
     margin: 0;
-
     width: 100%;
     height: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+    font-family: $body-font;
 
-    font-family:
-        Arial,
-        Helvetica,
-        sans-serif,
-        noto color emoji;
+    &::before {
+        position: fixed;
+        left: 0;
+        top: 0;
+        content: "";
+        width: 100vw;
+        height: 100vh;
+        background: var(--background);
+        opacity: 0.5;
+        z-index: -1;
+    }
+
+    >div {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+    }
+}
+
+:where(a) {
+    color: $accent-info;
+    text-decoration: none;
+}
+
+:where(a:active) {
+    color: light-dark(#004a85, #8cc6f7);
 }
 
 main {
-    z-index: 0;
-    box-sizing: border-box;
-    position: absolute;
-    padding-top: 32px;
-    overflow: hidden;
-    width: min(100%, 1000px);
-    min-height: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    box-shadow: 0 0 5px rgba(0, 0, 0, 0.3);
+    flex: 1;
+    min-height: 0;
     overflow: auto;
-    transition:
-        0.5s width,
-        0.5s padding;
+    padding-block: 0.5em;
+}
 
-    > div {
-        flex: 1;
-        box-sizing: border-box;
-        max-width: 1000px;
-        padding: 1em;
-        width: 100%;
-        animation: fadein 0.5s;
+body>div:not(.list-page, .IndexLive)>main {
+    padding-inline: max(var(--main-pad-inline, 0.5em), calc((100% - #{$content-width}) / 2));
+}
+
+header {
+    flex-shrink: 0;
+
+    >nav {
+        display: flex;
+        gap: 1.25rem;
+        max-width: calc(#{$content-width} + 2 * #{$gutter});
+        margin-inline: auto;
+        padding: 1.25rem $gutter 0.5rem;
+        font-family: $menu-font;
+        font-size: clamp(1.375rem, 3.5vw, 1.875rem);
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+        white-space: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+
+        &::-webkit-scrollbar {
+            display: none;
+        }
+
+        a {
+            @include menu-weight(300);
+            display: inline-grid;
+            flex-shrink: 0;
+            padding: 0.25rem 0;
+            color: $menu-idle;
+            text-decoration: none;
+            transition:
+                color $panorama-duration $panorama-easing,
+                font-weight $panorama-duration $panorama-easing,
+                font-variation-settings $panorama-duration $panorama-easing;
+
+            >span,
+            &::after {
+                grid-area: 1 / 1;
+            }
+
+            >span {
+                display: flex;
+                justify-content: center;
+                justify-self: center;
+                width: 0;
+            }
+
+            &::after {
+                @include menu-weight(300);
+                content: attr(data-text);
+                height: 0;
+                overflow: hidden;
+                visibility: hidden;
+                pointer-events: none;
+            }
+
+            &:hover,
+            &:focus-visible {
+                color: $menu-hover;
+            }
+
+            &:focus-visible {
+                outline: 2px solid $accent-info;
+                outline-offset: 2px;
+            }
+
+            &[aria-current] {
+                @include menu-weight(400);
+                color: $menu-current;
+            }
+        }
     }
 }
 
@@ -70,88 +196,371 @@ main {
 }
 
 @import "RoomLive";
-
-nav {
-    position: fixed;
-    z-index: 1;
-    display: flex;
-    justify-content: center;
-    padding: 0 16px 16px 16px;
-    transition: 0.25s transform;
-
-    > div {
-        padding: 0;
-        background: rgba(255, 255, 255, 1);
-        box-sizing: border-box;
-        box-shadow: 0 0 5px rgba(0, 0, 0, 0.3);
-        border-radius: 0 0 8px 8px;
-        opacity: 1;
-        transition:
-            0.5s width,
-            0.5s border-radius,
-            0.5s transform,
-            0.5s opacity;
-
-        > * {
-            white-space: nowrap;
-            box-sizing: border-box;
-            height: 32px;
-            line-height: 32px;
-            padding: 0 16px;
-            text-decoration: none;
-        }
+:is(.Settings, .RoomEditLive, .RoomCreateLive) {
+    .muted {
+        margin: 0;
+        color: $menu-idle;
     }
 
-    > * {
-        padding: 0 0.5em;
+    h1 {
+        margin: 0;
+        font-family: $menu-font;
+        @include menu-weight(300);
+        font-size: clamp(1.75rem, 4vw, 2.5rem);
+        letter-spacing: -0.02em;
+        overflow-wrap: anywhere;
     }
 }
+
+.RoomEditLive {
+    form > .check {
+        justify-self: start;
+    }
+
+    .mods {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+
+        li {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+    }
+}
+
+@import "Settings";
+@import "page_slide";
 
 h1 {
     margin-top: 0;
 }
 
-form {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5em;
-    align-items: start;
+:is(.RoomLive, .ChatLive) {
+    form {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5em;
+        align-items: start;
+    }
+
+    input {
+        padding: 4px 8px;
+        border: none;
+        box-shadow: inset 0 0 3px rgba(0, 0, 0, 0.5);
+        border-radius: 4px;
+        background: rgb(var(--paper));
+        color: rgb(var(--ink));
+        font: inherit;
+    }
+
+    button,
+    input[type="submit"] {
+        display: inline-block;
+        font: inherit;
+        color: rgb(var(--ink));
+        border: none;
+        box-shadow: 0 0 3px rgba(0, 0, 0, 0.5);
+        background: rgb(var(--ink) / 0.08);
+        backdrop-filter: blur(5px);
+        border-radius: 4px;
+        padding: 4px 8px;
+        cursor: pointer;
+
+        &:hover {
+            background: rgb(var(--ink) / 0.15);
+        }
+
+        &:active {
+            box-shadow: inset 0 0 3px rgba(0, 0, 0, 0.5);
+        }
+
+        &:disabled {
+            cursor: not-allowed;
+            box-shadow: 0 0 3px rgba(0, 0, 0, 0.5);
+            background: rgb(var(--ink) / 0.15);
+            opacity: 0.6;
+        }
+    }
+
+    input[type="file"] {
+        background: none;
+        box-shadow: none;
+    }
 }
 
-input {
-    padding: 4px 8px;
-    border: none;
-    box-shadow: inset 0 0 3px rgba(0, 0, 0, 0.5);
-    border-radius: 4px;
+input,
+select,
+textarea,
+button {
+    font: inherit;
 }
 
-button,
-input[type="submit"] {
+:where(
+    input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"],
+        [type="hidden"], [type="submit"], [type="button"], [type="reset"], [type="image"]),
+    textarea,
+    select
+) {
+    font-size: 1rem;
+    padding: 0.25em 0.5em;
+}
+
+.check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+
+    input {
+        margin: 0;
+    }
+}
+
+$form-field: ":is(input:not([type='hidden']):not([type='checkbox']):not([type='file']), select, textarea)";
+
+main form:not(.params, .inline, .inline-form) {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.75rem 1rem;
+    max-width: 40rem;
+    margin-block: 1rem;
+
+    > * {
+        grid-column: 2;
+    }
+
+    > div:has(> label > span + #{$form-field}),
+    > div:has(> label > span + #{$form-field}) > label {
+        display: contents;
+    }
+
+    label > span:first-child {
+        grid-column: 1;
+    }
+
+    label > #{$form-field},
+    .error {
+        grid-column: 2;
+    }
+
+    .error {
+        margin: -0.5rem 0 0;
+    }
+
+    #{$form-field} {
+        width: 100%;
+    }
+
+    textarea {
+        min-height: 8rem;
+        resize: vertical;
+    }
+
+    > button {
+        justify-self: start;
+    }
+}
+
+@media (max-width: 480px) {
+    main form:not(.params, .inline, .inline-form) {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.25rem;
+
+        > *,
+        label > span:first-child,
+        label > #{$form-field},
+        .error {
+            grid-column: 1;
+        }
+
+        label > span:first-child {
+            margin-top: 0.75rem;
+        }
+
+        .error {
+            margin: 0;
+        }
+
+        > button {
+            margin-top: 1rem;
+        }
+    }
+}
+
+button.primary {
+    &:hover,
+    &:focus-visible,
+    &:active {
+        background: none;
+        box-shadow: none;
+    }
+
+    box-shadow: none;
+    backdrop-filter: none;
+    padding: 0.25rem 0;
     border: none;
-    box-shadow: 0 0 3px rgba(0, 0, 0, 0.5);
-    background: rgba(255, 255, 255, 0.5);
-    backdrop-filter: blur(5px);
-    border-radius: 4px;
-    padding: 4px 8px;
+    background: none;
+    color: $menu-current;
+    font-family: $menu-font;
+    @include menu-weight(350);
+    font-size: 1.25rem;
+    letter-spacing: -0.02em;
     cursor: pointer;
+    transition: color $panorama-duration $panorama-easing;
 
-    &:hover {
-        background: rgba(220, 220, 220, 1);
+    &:hover,
+    &:focus-visible {
+        color: $menu-hover;
     }
 
     &:active {
-        box-shadow: inset 0 0 3px rgba(0, 0, 0, 0.5);
+        color: $menu-idle;
+    }
+
+    &:focus-visible {
+        outline: 2px solid $accent-info;
+        outline-offset: 2px;
     }
 
     &:disabled {
-        cursor: not-allowed;
-        box-shadow: 0 0 3px rgba(0, 0, 0, 0.5);
-        background: rgba(220, 220, 220, 1);
+        opacity: 0.5;
+        cursor: default;
     }
 }
 
-input[type="file"] {
+button.text {
+    &:hover,
+    &:focus-visible,
+    &:active {
+        background: none;
+        box-shadow: none;
+    }
+
     box-shadow: none;
+    backdrop-filter: none;
+    padding: 0.125rem 0.25rem;
+    border: none;
+    background: none;
+    color: $menu-current;
+    @include menu-weight(350);
+    cursor: pointer;
+    transition: color 150ms ease-out;
+
+    &:hover,
+    &:focus-visible {
+        color: $menu-hover;
+    }
+
+    &:focus-visible {
+        outline: 2px solid $accent-info;
+        outline-offset: 2px;
+    }
+}
+
+button.icon {
+    box-shadow: none;
+    backdrop-filter: none;
+    padding: 0.125rem;
+    border: none;
+    background: none;
+    color: rgb(var(--ink) / 0.5);
+    cursor: pointer;
+    transition: color 150ms ease-out;
+
+    &:hover,
+    &:focus-visible,
+    &:active {
+        background: none;
+        box-shadow: none;
+    }
+
+    &:hover,
+    &:focus-visible {
+        color: $accent-error;
+    }
+}
+
+button.danger {
+    box-shadow: none;
+    backdrop-filter: none;
+    padding: 0.25em 0.75em;
+    border: 1px solid $accent-error;
+    border-radius: 0;
+    background: none;
+    color: $accent-error;
+    cursor: pointer;
+    transition:
+        background 150ms ease-out,
+        color 150ms ease-out;
+
+    &.armed {
+        background: $accent-error;
+        color: #fff;
+    }
+
+    &:focus-visible {
+        outline: 2px solid $accent-info;
+        outline-offset: 2px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    button.text,
+    button.icon,
+    button.danger,
+    button.primary {
+        transition: none;
+    }
+}
+
+.error {
+    color: $accent-error;
+    font-size: 0.875rem;
+}
+
+fieldset.settings-group {
+    min-width: 0;
+    max-width: 48rem;
+    margin: 1rem 0;
+    padding: 0.75rem 1rem 1rem;
+    border: 1px solid rgb(var(--ink) / 0.2);
+    border-radius: 4px;
+
+    > legend {
+        padding: 0 0.25rem;
+        font-weight: 600;
+    }
+
+    > :last-child {
+        margin-bottom: 0;
+    }
+}
+
+form.inline-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin-block: 1rem;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.hint {
+    color: rgb(var(--ink) / 0.6);
+    font-size: 0.875rem;
 }
 
 .btn-chk {

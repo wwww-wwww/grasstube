@@ -4,11 +4,13 @@ import "phoenix_html"
 import { LiveSocket } from "phoenix_live_view"
 import topbar from "../vendor/topbar"
 import hooks from "./hooks"
+import { PageSlide } from "./page_slide"
+import { RoomList } from "./room_list"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
     params: { _csrf_token: csrfToken },
-    hooks: { ...colocatedHooks, ...hooks },
+    hooks: { ...colocatedHooks, ...hooks, PageSlide, RoomList },
 })
 
 // Show progress bar on live navigation and form submits
