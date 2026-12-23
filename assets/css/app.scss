@@ -22,6 +22,7 @@ $panorama-easing: cubic-bezier(0.1, 0.9, 0.2, 1);
     src: url("/fonts/Selawik-variable.woff2") format("woff2");
     font-weight: 300 700;
     font-display: swap;
+    // Same line metrics on every OS
     ascent-override: 92%;
     descent-override: 28%;
     line-gap-override: 0%;
@@ -115,7 +116,7 @@ main {
 }
 
 body>div:not(.list-page, .IndexLive)>main {
-    padding-inline: max(var(--main-pad-inline, 0.5em), calc((100% - #{$content-width}) / 2));
+    padding-inline: max(var(--main-pad-inline, #{$gutter}), calc((100% - #{$content-width}) / 2));
 }
 
 header {
@@ -188,6 +189,12 @@ header {
                 color: $menu-current;
             }
         }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    header>nav a {
+        transition: none !important;
     }
 }
 
@@ -538,6 +545,10 @@ fieldset.settings-group {
 
     > :last-child {
         margin-bottom: 0;
+    }
+
+    > form.inline-form:first-of-type {
+        margin-top: 0.25rem;
     }
 }
 

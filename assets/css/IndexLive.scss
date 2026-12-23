@@ -17,28 +17,39 @@ main {
 
 .tile {
     position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1em;
+    padding: 0.6em 0.9em;
     background: rgb(var(--paper) / 0.8);
-    box-shadow: 0 0 5px rgba(0, 0, 0, 0.3);
-    transition: background $panorama-duration $panorama-easing;
 
     &:hover {
         background: rgb(var(--paper));
     }
 
+    // Stretched over the whole tile, so the info row (and chat link) can sit outside it
     >a:first-child {
         display: flex;
-        flex-direction: column;
-        gap: 0.1em;
-        padding: 0.6em 3em 0.6em 0.9em;
+        min-width: 0;
         color: $menu-current;
+
+        &::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+        }
 
         &:hover .name {
             color: $accent-info;
         }
 
         &:focus-visible {
-            outline: 2px solid $accent-info;
-            outline-offset: 2px;
+            outline: none;
+
+            &::after {
+                outline: 2px solid $accent-info;
+                outline-offset: 2px;
+            }
         }
     }
 
@@ -74,10 +85,9 @@ main {
     }
 
     .chat {
-        position: absolute;
-        right: 0.9em;
-        top: 50%;
-        translate: 0 -50%;
+        position: relative;
+        z-index: 1;
+        display: flex;
         color: $menu-idle;
 
         &:hover {

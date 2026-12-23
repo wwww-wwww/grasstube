@@ -40,6 +40,7 @@ export default class RendererYoutube implements Renderer {
                 height: "100%",
                 playerVars: { controls: 0, autoplay: 0, cc_lang_pref: "en" },
                 events: {
+                    onError: () => this.#set_warming(false),
                     onReady: () => {
                         this.#player = player
                         this.set_muted(this.#muted)
@@ -50,15 +51,21 @@ export default class RendererYoutube implements Renderer {
                             this.set_muted(this.#muted)
                             this.set_speed(this.#speed)
                             player.setVolume(0)
+                            // Played (hidden, muted) to start buffering; paused again once it plays
                             player.playVideo()
                             if (this.#seek) {
-                                player.seekTo(this.#seek + (performance.now() - this.#seek_time))
+                                const elapsed = this.#playing ? (performance.now() - this.#seek_time) / 1000 : 0
+                                player.seekTo(this.#seek + elapsed)
                             }
                             return
                         }
 
-                        if (e.data == 1 && !this.#playing) {
-                            player.pauseVideo()
+                        if (e.data == 1) {
+                            if (!this.#playing) {
+                                player.pauseVideo()
+                                if (this.#warming) player.seekTo(this.#seek, true)
+                            }
+                            this.#set_warming(false)
                         }
 
                         if (this.#playing) {
@@ -117,14 +124,25 @@ export default class RendererYoutube implements Renderer {
     set_video(video_id: string | null) {
         this.set_playing(false)
         this.#video_id = video_id
+        this.#seek = 0
+        this.#seek_time = performance.now()
 
         if (this.#player == null) return
 
         this.#player.stopVideo()
+        this.#set_warming(false)
 
         if (video_id == null || video_id.length == 0) return
 
+        this.#set_warming(true)
         this.#player.loadVideoById(video_id)
+    }
+
+    #warming = false
+    #set_warming(b: boolean) {
+        this.#warming = b
+        const iframe = this.#player?.getIframe()
+        if (iframe) iframe.style.opacity = b ? "0" : ""
     }
 
     #volume = 0

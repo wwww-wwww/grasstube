@@ -35,7 +35,14 @@ defmodule Grasstube.VideoAgent do
     room_id =
       Agent.get_and_update(pid, fn state ->
         {state.room_id,
-         %{state | playing: false, time: 0, time_started: current_time(), current_video: video}}
+         %{
+           state
+           | playing: false,
+             time: 0,
+             time_started: current_time(),
+             current_video: video,
+             autopaused: false
+         }}
       end)
 
     scheduler = ProcessRegistry.lookup(room_id, VideoScheduler)
@@ -157,7 +164,7 @@ defmodule Grasstube.VideoAgent do
         not state.autopause ->
           {nil, state}
 
-        state.autopaused and time < state.autopause_time ->
+        state.playing and state.autopaused and time < state.autopause_time ->
           {{:play, state.room_id}, %{state | autopaused: false, time_started: current_time()}}
 
         state.playing and time >= state.autopause_time ->

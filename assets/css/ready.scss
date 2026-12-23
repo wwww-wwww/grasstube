@@ -57,7 +57,7 @@
         }
     }
 
-    button {
+    &.visible button {
         font-size: 2em;
         font-family: "Times New Roman", Times, serif;
         border: none;
@@ -74,6 +74,10 @@
             rgb(67, 101, 155) 100%
         );
         margin-bottom: 0.5em;
+
+        &:hover {
+            background: rgba(220, 220, 220, 1);
+        }
     }
 
     .pie {

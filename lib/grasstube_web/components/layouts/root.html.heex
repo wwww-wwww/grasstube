@@ -26,8 +26,27 @@
       href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0&icon_names=add,chat,check,close,close_fullscreen,drag_handle,edit,expand_less,expand_more,group,open_in_full,pause,play_arrow,refresh,settings,settings_backup_restore,skip_next,subtitles,subtitles_off,volume_down,volume_up"
     />
     <script>
-      // Stub until there are column menus
-      window.headMenu = { from() {}, current() { return null } }
+      // Drawn once in the last page's state, then released for the items' own transitions
+      window.headMenu = {
+        current: () =>
+          [...document.querySelectorAll("#nav [aria-current]")].map(a => a.getAttribute("href")),
+        // el: the new header, which LiveView may mount before it's in the document
+        from(hrefs, el) {
+          const sel = h => `[href="${CSS.escape(h)}"]`
+          const off = hrefs.map(h => `#nav a${sel(h)}:not([aria-current])`).join()
+          const on = `#nav [aria-current]${hrefs.map(h => `:not(${sel(h)})`).join("")}`
+          const look = (w, c) => `{font-weight:${w};font-variation-settings:"wght" ${w};color:var(${c});transition:none}`
+          const style = document.head.appendChild(document.createElement("style"))
+          style.textContent = (off && off + look(400, "--menu-current")) + on + look(300, "--menu-idle")
+          const t0 = Date.now()
+          const release = () => {
+            if (el && !el.isConnected && Date.now() - t0 < 10000) return requestAnimationFrame(release)
+            ;(el ?? document.getElementById("nav"))?.offsetWidth // styled in it first
+            style.remove()
+          }
+          document.readyState === "loading" ? addEventListener("DOMContentLoaded", release, { once: true }) : release()
+        },
+      }
       window.headSlide = {
         map() {
           return [...document.querySelectorAll("#nav > *")].flatMap((item, i) =>

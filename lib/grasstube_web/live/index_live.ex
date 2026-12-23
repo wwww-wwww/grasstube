@@ -13,14 +13,14 @@ defmodule GrasstubeWeb.IndexLive do
       <div :for={{r, users} <- @rooms} class="tile" id={"room-card-#{r.id}"}>
         <.link navigate={~p"/room/#{r.title}"} id={"room-#{r.id}"}>
           <span class="name">{r.title}</span>
-          <span class="info">
-            <span class="users">{users}</span>
-            <time datetime={to_string(r.inserted_at)}>
-              {Calendar.strftime(r.inserted_at, "%-d %b %Y")}
-            </time>
-          </span>
         </.link>
-        <.link navigate={~p"/room/#{r.title}/chat"} class="chat" aria-label="Chat"></.link>
+        <span class="info">
+          <span class="users">{users}</span>
+          <.link navigate={~p"/room/#{r.title}/chat"} class="chat" aria-label="Chat"></.link>
+          <time datetime={to_string(r.inserted_at)}>
+            {Calendar.strftime(r.inserted_at, "%-d %b %Y")}
+          </time>
+        </span>
       </div>
       <p :if={@rooms == []} class="empty">no rooms are open</p>
     </div>
@@ -49,6 +49,7 @@ defmodule GrasstubeWeb.IndexLive do
 
       {ProcessRegistry.get(id, RoomAgent), users}
     end)
+    |> Enum.sort_by(fn {r, users} -> {-users, r.title} end)
   end
 
   def update() do

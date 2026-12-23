@@ -97,7 +97,16 @@ export function pageSlideIn(main) {
 
 export const PageSlide = {
     mounted() {
+        // The last header's, published as it went: its destroyed() comes after this mounts
+        if (headMenu.shownCurrent) headMenu.from(headMenu.shownCurrent, this.el)
+        this.publish()
         const main = this.el.parentElement?.nextElementSibling
         pageSlideIn(main?.tagName === "MAIN" ? main : null)
+    },
+    updated() {
+        this.publish()
+    },
+    publish() {
+        headMenu.shownCurrent = headMenu.current()
     },
 }
