@@ -7,6 +7,8 @@ export default class SamplerSphere extends EffectSampler {
     #immediates
     #uniformData = new Float32Array(4)
     init() {
+        super.init()
+
         this.#immediates = new Immediates(this.device, 16, 1)
 
         const shader = this.create_shader(/* wgsl */ `${this.#immediates.directive()}
@@ -87,17 +89,20 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(texColor.rgb * diffuse, 1.0);
 }`)
 
-        this.#pipeline = this.device.createRenderPipeline({
-            layout: "auto",
-            vertex: { module: shader, entryPoint: "vs_main" },
-            fragment: {
-                module: shader,
-                entryPoint: "fs_main",
-                targets: [{ format: this.renderer.canvas_format }],
-            },
-            primitive: {
-                topology: "triangle-list", // We are drawing a triangle
-            },
+        const compiled = this.compile(async () => {
+            this.#pipeline = await this.device.createRenderPipelineAsync({
+                layout: "auto",
+                vertex: { module: shader, entryPoint: "vs_main" },
+                fragment: {
+                    module: shader,
+                    entryPoint: "fs_main",
+                    targets: [{ format: this.renderer.canvas_format }],
+                },
+                primitive: {
+                    topology: "triangle-list", // We are drawing a triangle
+                },
+            })
+            this.#immediates.bind(this.#pipeline)
         })
         this.#sampler = this.device.createSampler({
             magFilter: "linear",
@@ -105,7 +110,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             addressModeU: "repeat", // Forces infinite looping horizontally
             addressModeV: "repeat", // Forces infinite looping vertically
         })
-        this.#immediates.bind(this.#pipeline)
+
+        return compiled
     }
 
     create_settings(el) {}

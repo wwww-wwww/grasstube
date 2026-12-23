@@ -399,21 +399,6 @@ export default class RendererWebGPU implements Renderer {
             device.queue.submit([commandEncoder.finish()])
         }
 
-        {
-            const subtitles = new SubtitleOverlay(device, this.canvas_format)
-            subtitles.visible = this.#captions
-            // Playing, the next frame picks them up.
-            subtitles.on_update = () => {
-                if (this.#e_video.paused) this.#have_frame = true
-            }
-            subtitles.lut = () => {
-                const lut3d = this.#effects.find(e => e instanceof EffectLut3d) as any
-                return lut3d?.lut_view ?? null
-            }
-            if (this.#sub_renderer) subtitles.set_jassub(this.#sub_renderer)
-            this.#subtitles = subtitles
-        }
-
         // Create resizer
         {
             const options = [
@@ -490,7 +475,7 @@ export default class RendererWebGPU implements Renderer {
 
                         if (e.enabled && !e.initialized) {
                             try {
-                                e.init()
+                                e.init().then(() => (check.checked = e.enabled))
                             } catch (err) {
                                 console.error(`webgpu: ${e.constructor.name}.init failed`, err)
                                 e.enabled = false
@@ -517,6 +502,35 @@ export default class RendererWebGPU implements Renderer {
             })
         }
 
+        const init_effect = (e: Effect) => {
+            if (!e.enabled || e.initialized) return
+            try {
+                e.init()
+            } catch (err) {
+                // A single bad pipeline should not take out every effect after it in the list.
+                console.error(`webgpu: ${e.constructor.name}.init failed`, err)
+                e.enabled = false
+            }
+        }
+
+        // Compiled before everything else: until it is ready the video shows uncorrected colours.
+        this.#effects.filter(e => e instanceof EffectLut3d).forEach(init_effect)
+
+        {
+            const subtitles = new SubtitleOverlay(device, this.canvas_format)
+            subtitles.visible = this.#captions
+            // Playing, the next frame picks them up.
+            subtitles.on_update = () => {
+                if (this.#e_video.paused) this.#have_frame = true
+            }
+            subtitles.lut = () => {
+                const lut3d = this.#effects.find(e => e instanceof EffectLut3d) as any
+                return lut3d?.lut_view ?? null
+            }
+            if (this.#sub_renderer) subtitles.set_jassub(this.#sub_renderer)
+            this.#subtitles = subtitles
+        }
+
         // Create sampler
         {
             const options = [
@@ -539,10 +553,17 @@ export default class RendererWebGPU implements Renderer {
                 //     div.removeChild(div.firstChild)
                 // }
                 // options[select.selectedIndex].create_settings(div)
-                options[select.selectedIndex].init()
-                this.#sampler = options[select.selectedIndex]
-                this.#sampler.reset()
-                this.#have_frame = true
+                const sampler = options[select.selectedIndex]
+                const use = () => {
+                    // Not ready if it failed to compile; not selected if changed meanwhile.
+                    if (!sampler.ready || sampler !== options[select.selectedIndex]) return
+                    this.#sampler = sampler
+                    sampler.reset()
+                    this.#have_frame = true
+                }
+                // The current sampler keeps drawing until this one has compiled.
+                if (sampler.initialized) use()
+                else sampler.init().then(use)
             })
 
             this.#sampler = options[0]
@@ -550,16 +571,7 @@ export default class RendererWebGPU implements Renderer {
             this.#sampler.init()
         }
 
-        this.#effects.forEach(e => {
-            if (!e.enabled) return
-            try {
-                e.init()
-            } catch (err) {
-                // A single bad pipeline should not take out every effect after it in the list.
-                console.error(`webgpu: ${e.constructor.name}.init failed`, err)
-                e.enabled = false
-            }
-        })
+        this.#effects.forEach(init_effect)
 
         const timer = new Timer(device, this.timestamps)
 
@@ -637,7 +649,13 @@ export default class RendererWebGPU implements Renderer {
             if (this.#e_video.videoWidth == 0) return
 
             // We are using requestAnimationFrame in a busy loop to keep the gpu from going to sleep
-            if (!this.#have_frame) {
+            // Nothing can be drawn without the sampler and the forced effects; the rest are skipped
+            // until they are ready.
+            if (
+                !this.#have_frame ||
+                !this.#sampler.ready ||
+                this.#effects.some(e => e.force && !e.ready)
+            ) {
                 device.queue.submit([device.createCommandEncoder().finish()])
                 return
             }
@@ -692,7 +710,7 @@ export default class RendererWebGPU implements Renderer {
             const effects = this.#effects
             for (let i = 0; i < effects.length; i++) {
                 const e = effects[i]
-                if (!e.enabled) continue
+                if (!e.enabled || !e.ready) continue
                 const out = timer.run(e, video_time, last_tex, last_tex_res)
                 last_tex = out[0]
                 last_tex_res = out[1]

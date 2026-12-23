@@ -24,40 +24,33 @@ export default class EffectArt extends Effect {
 
     #pipelines = []
     #sampler
-    #ready = false
     init() {
         super.init()
 
         this.#sampler = this.device.createSampler({ minFilter: "linear", magFilter: "linear" })
 
-        // Each conv pass is tens of thousands of unrolled FMAs. Compiling all nine synchronously
-        // blocks the main thread for a noticeable stretch the first time the filter is switched
-        // on, so build them off-thread and pass the frame through untouched until they land.
+        // Each conv pass is tens of thousands of unrolled FMAs. The pipelines compile in parallel
+        // off-thread, but parsing a module blocks presentation, so wait for each one before
+        // submitting the next to let frames through in between.
         const sources = [pass1, pass2, pass3, pass4, pass5, pass6, pass7, pass8, pass9]
 
-        this.#ready = false
-        this.#pipelines = new Array(sources.length)
-
-        Promise.all(
-            sources.map((c, i) =>
-                this.device
-                    .createComputePipelineAsync({
-                        label: `${this.constructor.name} ${i}`,
-                        layout: "auto",
-                        compute: { module: this.create_shader(c), entryPoint: "main" },
-                    })
-                    .then(p => (this.#pipelines[i] = p)),
-            ),
-        )
-            .then(() => {
-                this.#ready = true
-                this.#tex_in = null
-                this.on_update?.()
-            })
-            .catch(err => {
-                console.error(`${this.constructor.name}: pipeline creation failed`, err)
-                this.enabled = false
-            })
+        return this.compile(async () => {
+            const pipelines = []
+            for (const [i, source] of sources.entries()) {
+                const module = this.create_shader(source)
+                await module.getCompilationInfo()
+                const pipeline = this.device.createComputePipelineAsync({
+                    label: `${this.constructor.name} ${i}`,
+                    layout: "auto",
+                    compute: { module, entryPoint: "main" },
+                })
+                // Reported by Promise.all below, which isn't listening yet.
+                pipeline.catch(() => {})
+                pipelines.push(pipeline)
+            }
+            this.#pipelines = await Promise.all(pipelines)
+            this.#tex_in = null
+        })
     }
 
     #bindgroups = []
@@ -86,10 +79,6 @@ export default class EffectArt extends Effect {
 
     #tex_in
     run(encoder, video_time, tex_in, tex_in_res) {
-        if (!this.#ready) {
-            return [tex_in, tex_in_res]
-        }
-
         if (
             tex_in_res[0] >= this.renderer.resizer.width &&
             tex_in_res[1] >= this.renderer.resizer.height

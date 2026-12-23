@@ -26,7 +26,7 @@ fn vs_main(@builtin(vertex_index) i: u32) -> FsVertexOutput {
 `
 
 export function create_fullscreen_pipeline(device, module, format, label) {
-    return device.createRenderPipeline({
+    return device.createRenderPipelineAsync({
         label,
         layout: "auto",
         vertex: { module, entryPoint: "vs_main" },

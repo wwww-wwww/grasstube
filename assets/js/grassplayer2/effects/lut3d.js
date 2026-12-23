@@ -20,9 +20,10 @@ export default class EffectLut3d extends Effect {
     init() {
         super.init()
 
-        this.#pipeline = create_fullscreen_pipeline(
-            this.device,
-            this.create_shader(/* wgsl */ `
+        const compiled = this.compile(async () => {
+            this.#pipeline = await create_fullscreen_pipeline(
+                this.device,
+                this.create_shader(/* wgsl */ `
 @group(0) @binding(0) var inputTexture: texture_2d<f32>;
 @group(0) @binding(1) var lutTexture: texture_3d<f32>;
 @group(0) @binding(2) var samp: sampler;
@@ -44,9 +45,10 @@ fn fs_main(in: FsVertexOutput) -> @location(0) vec4<f32> {
 
     return vec4<f32>(sample_lut, sample.a);
 }`),
-            "rgba16float",
-            this.constructor.name,
-        )
+                "rgba16float",
+                this.constructor.name,
+            )
+        })
 
         if (this.#lut3dtexture == null) {
             const m = 8
@@ -70,15 +72,9 @@ fn fs_main(in: FsVertexOutput) -> @location(0) vec4<f32> {
             .getDirectory()
             .then(root => root.getFileHandle("main.3dlut"))
             .then(handle => handle.getFile())
-            .then(file => file.arrayBuffer())
-            .then(buf => this.#load_madvr(buf))
-            .then(lut => {
-                this.#generate_3d_texture(lut, 256)
-                this.renderer.player.create_message("Loaded 3dlut", 1000)
-                this.#lut_bound = null
-                this.#txt_3dlut_name.textContent = this.get_storage("filename")
-
-                this.on_update()
+            .then(file => this.#load_madvr(file, this.get_storage("filename")))
+            .catch(err => {
+                if (err.name != "NotFoundError") console.error("3dlut: failed to load", err)
             })
 
         this.#sampler = this.device.createSampler({
@@ -88,11 +84,13 @@ fn fs_main(in: FsVertexOutput) -> @location(0) vec4<f32> {
             addressModeV: "clamp-to-edge",
             addressModeW: "clamp-to-edge",
         })
+
+        return compiled
     }
 
     // Null while the effect is off.
     get lut_view() {
-        return this.enabled && this.initialized ? this.#lut3dview : null
+        return this.enabled && this.ready ? this.#lut3dview : null
     }
 
     #tex_in
@@ -125,7 +123,9 @@ fn fs_main(in: FsVertexOutput) -> @location(0) vec4<f32> {
         return [tex2, tex_in_res]
     }
 
-    #generate_3d_texture(data, width) {
+    #generation = 0
+    // Returns whether the texture is in use, i.e. wasn't superseded by a newer one.
+    async #generate_3d_texture(data, width, generation = ++this.#generation) {
         const texture = this.device.createTexture({
             label: `lut3d ${width}`,
             size: [width, width, width],
@@ -134,15 +134,26 @@ fn fs_main(in: FsVertexOutput) -> @location(0) vec4<f32> {
             usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
         })
 
-        this.device.queue.writeTexture(
-            { texture },
-            data,
-            { bytesPerRow: width * 4 * 2, rowsPerImage: width },
-            [width, width, width],
-        )
+        // A 256^3 LUT is 128 MB, and writing it at once stalls the page: 4 MB per frame instead.
+        const slices = 8
+        const slice_length = width * width * 4
+        for (let z = 0; z < width; z += slices) {
+            if (z > 0) await new Promise(requestAnimationFrame)
+            if (generation != this.#generation) {
+                texture.destroy()
+                return false
+            }
 
-        // A 256^3 rgba16float LUT is 128 MB; replacing one without releasing the old one would
-        // leak that much VRAM every time a file is loaded.
+            this.device.queue.writeTexture(
+                { texture, origin: [0, 0, z] },
+                data.subarray(z * slice_length, (z + slices) * slice_length),
+                { bytesPerRow: width * 4 * 2, rowsPerImage: width },
+                [width, width, slices],
+            )
+        }
+
+        // Replacing a texture without releasing the old one would leak that much VRAM every time a
+        // file is loaded.
         const previous = this.#lut3dtexture
         if (previous != null) {
             this.device.queue.onSubmittedWorkDone().then(() => previous.destroy())
@@ -151,17 +162,37 @@ fn fs_main(in: FsVertexOutput) -> @location(0) vec4<f32> {
         this.#lut3dtexture = texture
         this.#lut3dview = texture.createView()
 
-        return texture
+        return true
     }
 
-    #load_madvr(buf) {
-        return new Promise((resolve, reject) => {
-            const worker = new Worker("/assets/grassplayer2/effects/lut3d-worker.js")
-            worker.onmessage = e => {
-                resolve(e.data)
-            }
-            worker.postMessage(buf)
-        })
+    async #load_madvr(file, name) {
+        const generation = ++this.#generation
+        const worker = new Worker("/assets/grassplayer2/effects/lut3d-worker.js")
+        const lut = await new Promise((resolve, reject) => {
+            worker.onmessage = e => resolve(e.data)
+            worker.onerror = reject
+            worker.postMessage(file)
+        }).finally(() => worker.terminate())
+
+        if (!(await this.#generate_3d_texture(lut, 256, generation))) return
+
+        console.info("Loaded 3dlut")
+        this.renderer.player.create_message("Loaded 3dlut", 1000)
+        this.#lut_bound = null
+        this.#txt_3dlut_name.textContent = name
+        this.on_update()
+    }
+
+    async #save_madvr(file) {
+        const root = await navigator.storage.getDirectory()
+        const handle = await root.getFileHandle("main.3dlut", { create: true })
+        const writable = await handle.createWritable()
+        await writable.write(file)
+        await writable.close()
+
+        this.set_storage("filename", file.name)
+        console.info("Saved 3dlut")
+        this.renderer.player.create_message("Saved 3dlut", 1000)
     }
 
     #load_3dlut() {
@@ -169,35 +200,14 @@ fn fs_main(in: FsVertexOutput) -> @location(0) vec4<f32> {
         input.type = "file"
         input.accept = ".3dlut"
         input.click()
-        input.onchange = e => {
+        input.onchange = async e => {
             const file = e.target.files[0]
-
-            file.arrayBuffer().then(buf => {
-                this.#load_madvr(buf).then(lut => {
-                    this.#generate_3d_texture(lut, 256)
-                    console.info("Loaded 3dlut")
-                    this.renderer.player.create_message("Loaded 3dlut", 1000)
-
-                    navigator.storage
-                        .getDirectory()
-                        .then(root => root.getFileHandle("main.3dlut", { create: true }))
-                        .then(handle => handle.createWritable())
-                        .then(async file => {
-                            await file.write(buf)
-                            await file.close()
-                        })
-                        .then(() => {
-                            this.set_storage("filename", file.name)
-                            console.info("Saved 3dlut")
-                            this.renderer.player.create_message("Saved 3dlut", 1000)
-                        })
-
-                    this.#lut_bound = null
-                    this.#txt_3dlut_name.textContent = file.name
-
-                    this.on_update()
-                })
-            })
+            try {
+                await this.#load_madvr(file, file.name)
+                await this.#save_madvr(file)
+            } catch (err) {
+                console.error("3dlut: failed to load", err)
+            }
         }
     }
 }

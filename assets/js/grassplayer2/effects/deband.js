@@ -43,10 +43,13 @@ export default class EffectDeband extends Effect {
 
         this.#immediates = new Immediates(this.device, 16, 1)
 
-        this.#pipeline = this.device.createComputePipeline({
-            layout: "auto",
-            compute: {
-                module: this.create_shader(/* wgsl */ `${this.#immediates.directive()}
+        this.#sampler = this.device.createSampler({ minFilter: "linear", magFilter: "linear" })
+
+        return this.compile(async () => {
+            this.#pipeline = await this.device.createComputePipelineAsync({
+                layout: "auto",
+                compute: {
+                    module: this.create_shader(/* wgsl */ `${this.#immediates.directive()}
 struct Uniforms {
     grain: f32,
     threshold: f32,
@@ -147,12 +150,11 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     textureStore(outputTexture, id.xy, vec4<f32>(rgb, sample.a));
 }`),
-            },
+                },
+            })
+
+            this.#immediates.bind(this.#pipeline)
         })
-
-        this.#sampler = this.device.createSampler({ minFilter: "linear", magFilter: "linear" })
-
-        this.#immediates.bind(this.#pipeline)
     }
 
     #compute_x

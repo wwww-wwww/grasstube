@@ -1,5 +1,5 @@
-self.onmessage = function (e) {
-    const data = e.data.slice(16384)
+self.onmessage = async function (e) {
+    const data = await e.data.slice(16384).arrayBuffer()
     const data_view = new Uint16Array(data)
     const lut = new Float16Array(256 * 256 * 256 * 4)
 
@@ -17,5 +17,5 @@ self.onmessage = function (e) {
         lut[loc * 4 + 1] = (old_g - 4096) / 56064
         lut[loc * 4 + 2] = (old_b - 4096) / 56064
     }
-    self.postMessage(lut)
+    self.postMessage(lut, [lut.buffer])
 }

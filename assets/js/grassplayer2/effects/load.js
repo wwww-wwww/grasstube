@@ -9,18 +9,20 @@ export default class EffectLoad extends Effect {
     init() {
         super.init()
 
-        this.#pipeline = create_fullscreen_pipeline(
-            this.device,
-            this.create_shader(/* wgsl */ `
+        return this.compile(async () => {
+            this.#pipeline = await create_fullscreen_pipeline(
+                this.device,
+                this.create_shader(/* wgsl */ `
 @group(0) @binding(0) var inputVideo: texture_external;
 ${FULLSCREEN_VERTEX}
 @fragment
 fn fs_main(in: FsVertexOutput) -> @location(0) vec4<f32> {
     return textureLoad(inputVideo, vec2<i32>(in.pos.xy));
 }`),
-            "rgba16float",
-            this.constructor.name,
-        )
+                "rgba16float",
+                this.constructor.name,
+            )
+        })
     }
 
     create_settings(el) {

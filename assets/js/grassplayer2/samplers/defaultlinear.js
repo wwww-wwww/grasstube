@@ -79,18 +79,13 @@ fn fs_main(in: FsVertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(to_srgb_fast(c.rgb), c.a);
 }`)
 
-        this.#pipeline_direct = create_fullscreen_pipeline(
-            this.device,
-            direct,
-            format,
-            `${this.constructor.name} direct`,
-        )
-        this.#pipeline_linear = create_fullscreen_pipeline(
-            this.device,
-            linear,
-            format,
-            `${this.constructor.name} linear`,
-        )
+        const name = this.constructor.name
+        const compiled = this.compile(async () => {
+            ;[this.#pipeline_direct, this.#pipeline_linear] = await Promise.all([
+                create_fullscreen_pipeline(this.device, direct, format, `${name} direct`),
+                create_fullscreen_pipeline(this.device, linear, format, `${name} linear`),
+            ])
+        })
 
         this.#sampler = this.device.createSampler({
             minFilter: "linear",
@@ -99,6 +94,8 @@ fn fs_main(in: FsVertexOutput) -> @location(0) vec4<f32> {
             addressModeV: "clamp-to-edge",
             addressModeW: "clamp-to-edge",
         })
+
+        return compiled
     }
 
     create_settings(el) {}

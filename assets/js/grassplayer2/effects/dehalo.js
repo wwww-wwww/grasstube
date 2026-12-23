@@ -62,9 +62,10 @@ export default class EffectDehalo extends Effect {
         // paper, but measured against this shader it was 40-50% *slower* at every radius from 1
         // to 8: the neighbourhood is small enough that the texture cache already supplies the
         // reuse, so the tile only adds shared-memory traffic, a barrier and lower occupancy.
-        this.#pipeline = create_fullscreen_pipeline(
-            this.device,
-            this.create_shader(/* wgsl */ `${this.#immediates.directive()}
+        return this.compile(async () => {
+            this.#pipeline = await create_fullscreen_pipeline(
+                this.device,
+                this.create_shader(/* wgsl */ `${this.#immediates.directive()}
 struct Params {
     bright_strength: f32,
     dark_strength: f32,
@@ -116,11 +117,12 @@ fn fs_main(in: FsVertexOutput) -> @location(0) vec4<f32> {
 
     return vec4<f32>(result, center_pixel.a);
 }`),
-            "rgba16float",
-            this.constructor.name,
-        )
+                "rgba16float",
+                this.constructor.name,
+            )
 
-        this.#immediates.bind(this.#pipeline)
+            this.#immediates.bind(this.#pipeline)
+        })
     }
 
     #tex1

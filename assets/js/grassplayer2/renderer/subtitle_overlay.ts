@@ -95,7 +95,8 @@ export default class SubtitleOverlay {
     on_update?: () => void
     lut?: () => GPUTextureView | null
 
-    #pipeline: GPURenderPipeline
+    // Null until compiled.
+    #pipeline: GPURenderPipeline | null = null
     #immediates: Immediates
     #uniform_data = new Float32Array(16)
     #atlas: GPUTexture | null = null
@@ -157,19 +158,25 @@ export default class SubtitleOverlay {
             operation: "add",
         }
 
-        this.#pipeline = device.createRenderPipeline({
-            label: "subtitles",
-            layout: "auto",
-            vertex: { module, entryPoint: "vs_main" },
-            fragment: {
-                module,
-                entryPoint: "fs_main",
-                targets: [{ format, blend: { color: blend, alpha: blend } }],
-            },
-            primitive: { topology: "triangle-list" },
-        })
+        device
+            .createRenderPipelineAsync({
+                label: "subtitles",
+                layout: "auto",
+                vertex: { module, entryPoint: "vs_main" },
+                fragment: {
+                    module,
+                    entryPoint: "fs_main",
+                    targets: [{ format, blend: { color: blend, alpha: blend } }],
+                },
+                primitive: { topology: "triangle-list" },
+            })
+            .then(pipeline => {
+                this.#immediates.bind(pipeline)
+                this.#pipeline = pipeline
+                this.on_update?.()
+            })
+            .catch(err => console.error("subtitles: pipeline creation failed", err))
 
-        this.#immediates.bind(this.#pipeline)
         this.#uniform_data.set(IDENTITY_MATRIX)
 
         this.#lut_dummy = device.createTexture({
@@ -253,7 +260,7 @@ export default class SubtitleOverlay {
         this.#shown_exact =
             entry != null && !entry.stale && Math.abs(entry.time - time) < MATCH_EPSILON
 
-        if (!this.visible || entry == null || entry.frame.count == 0) return
+        if (this.#pipeline == null || !this.visible || entry == null || entry.frame.count == 0) return
 
         const lut = this.lut?.() ?? null
         if (lut !== this.#lut_bound) {
@@ -462,7 +469,7 @@ export default class SubtitleOverlay {
         if (this.#bindgroup == null) {
             this.#bindgroup = this.device.createBindGroup({
                 label: "subtitles",
-                layout: this.#pipeline.getBindGroupLayout(0),
+                layout: this.#pipeline!.getBindGroupLayout(0),
                 entries: [
                     { binding: 1, resource: { buffer: this.#instances! } },
                     { binding: 2, resource: this.#atlas!.createView() },

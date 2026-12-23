@@ -24,12 +24,14 @@ fn fs_main(in: FsVertexOutput) -> @location(0) vec4<f32> {
     return textureSample(tex, samp, in.uv);
 }`)
 
-        this.#pipeline = create_fullscreen_pipeline(
-            this.device,
-            module,
-            this.renderer.canvas_format,
-            this.constructor.name,
-        )
+        const compiled = this.compile(async () => {
+            this.#pipeline = await create_fullscreen_pipeline(
+                this.device,
+                module,
+                this.renderer.canvas_format,
+                this.constructor.name,
+            )
+        })
 
         this.#sampler = this.device.createSampler({
             minFilter: "linear",
@@ -38,6 +40,8 @@ fn fs_main(in: FsVertexOutput) -> @location(0) vec4<f32> {
             addressModeV: "clamp-to-edge",
             addressModeW: "clamp-to-edge",
         })
+
+        return compiled
     }
 
     create_settings(el) {}
