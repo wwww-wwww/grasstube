@@ -29,7 +29,6 @@ defmodule GrasstubeWeb.RoomEditLive do
             <textarea name="media_directories">{(@room.media_directories || []) |> Enum.join("\n")}</textarea>
           </label>
         </div>
-        <p class="hint">One a line.</p>
         <button class="primary">Save</button>
       </form>
     </fieldset>
