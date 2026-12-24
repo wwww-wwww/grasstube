@@ -33,7 +33,7 @@ html[data-slide]:not([data-slide-script]) [data-phx-main]>main {
 
 @keyframes page-out {
     to {
-        transform: translateX(calc(-1 * var(--slide-from)));
+        translate: calc(-1 * var(--slide-from));
     }
 }
 
